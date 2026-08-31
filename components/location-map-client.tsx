@@ -97,6 +97,8 @@ function MapEvents({ onBoundsChange, onRequestNearby }: MapEventsProps) {
 
 export function LocationMapClient() {
   const [state, setState] = useState<LocationState>({ status: "loading", stations: [] });
+  const [isLocating, setIsLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
   const [selectedGroupKey, setSelectedGroupKey] = useState<string | null>(null);
   const [groupIndexes, setGroupIndexes] = useState<Record<string, number>>({});
   const [popupVersion, setPopupVersion] = useState(0);
@@ -124,30 +126,29 @@ export function LocationMapClient() {
   }, []);
 
   useEffect(() => {
-    const fallbackCenter = { lat: TOKYO_LAT, lng: TOKYO_LNG };
-    let canceled = false;
+    // 初期表示は必ず東京駅を中心にし、位置情報は自動取得しない。
+    void fetchNearbyStations({ lat: TOKYO_LAT, lng: TOKYO_LNG });
+  }, [fetchNearbyStations]);
 
-    fetchNearbyStations(fallbackCenter);
-
+  const requestCurrentLocation = useCallback(() => {
     if (!navigator.geolocation) {
+      setLocationError("このデバイスでは現在地取得を利用できません。");
       return;
     }
 
+    setIsLocating(true);
+    setLocationError(null);
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        if (!canceled) {
-          fetchNearbyStations({ lat: position.coords.latitude, lng: position.coords.longitude });
-        }
+        setIsLocating(false);
+        void fetchNearbyStations({ lat: position.coords.latitude, lng: position.coords.longitude });
       },
       () => {
-        // 位置情報が利用できない場合はフォールバックで東京を維持します。
+        setIsLocating(false);
+        setLocationError("現在地を取得できませんでした。位置情報の許可設定をご確認ください。");
       },
       { enableHighAccuracy: true }
     );
-
-    return () => {
-      canceled = true;
-    };
   }, [fetchNearbyStations]);
 
   const stations = state.status === "ready" ? state.stations : [];
@@ -219,24 +220,16 @@ export function LocationMapClient() {
     }
   }, []);
 
-  if (state.status === "loading") {
-    return (
-      <div className="stack">
-        <div className="inline-meta">
-          <span className="pill">現在地を取得中</span>
-        </div>
-        <div className="card">
-          <div className="card-inner">
-            <p className="subtle">位置情報の取得が完了すると周辺駅の地図を表示します。</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="stack">
-      <div className="inline-meta">{state.status === "error" ? <span className="pill">{state.message}</span> : null}</div>
+      <div className="inline-meta">
+        <button className="button" type="button" onClick={requestCurrentLocation} disabled={isLocating}>
+          {isLocating ? "現在地を取得中..." : "現在地を取得"}
+        </button>
+        {state.status === "loading" ? <span className="pill">東京駅周辺を読み込み中</span> : null}
+        {state.status === "error" ? <span className="pill">{state.message}</span> : null}
+        {locationError ? <span className="pill">{locationError}</span> : null}
+      </div>
 
       <div className="card map-panel">
         <MapContainer
