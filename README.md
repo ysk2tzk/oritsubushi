@@ -8,7 +8,9 @@
 2. `NEXT_PUBLIC_SUPABASE_URL` と `SUPABASE_SERVICE_ROLE_KEY` を設定
 3. SupabaseのSQL Editorで、次のSQLを実行（既存テーブル作成後）
    - [周辺駅検索のマイグレーション](supabase/migrations/202609220001_nearby_stations.sql)
-4. 依存関係をインストール
+4. ロックファイルを維持して依存関係をインストール
+   - WSLのUbuntu内でNode.jsを利用できるシェルから `npx --yes pnpm@9 --ignore-workspace install --frozen-lockfile` を実行
+   - このリポジトリは単一プロジェクト。既存の `pnpm-workspace.yaml` は `packages` を持たないため、pnpm 9では `--ignore-workspace` を指定する
 5. `npm run dev`
 
 ## 実装範囲
