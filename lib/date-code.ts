@@ -22,6 +22,46 @@ export function getUnknownValue() {
   return UNKNOWN_VALUE;
 }
 
+export function isValidFirstAchievedOn(code: unknown): code is string | null {
+  if (code === null || code === "99999999") return true;
+  if (typeof code !== "string" || !/^\d{8}$/.test(code)) return false;
+
+  const year = Number(code.slice(0, 4));
+  const month = Number(code.slice(4, 6));
+  const day = Number(code.slice(6, 8));
+  if (year < 1 || year === 9999) return false;
+  if (month === 99) return day === 99;
+  if (month < 1 || month > 12) return false;
+  if (day === 99) return true;
+
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return day >= 1 && day <= daysInMonth[month - 1];
+}
+
+export function normalizeDateParts(parts: DateParts): DateParts {
+  if (!parts.year) return { year: "", month: "", day: "" };
+  if (parts.year === UNKNOWN_VALUE) {
+    return { year: UNKNOWN_VALUE, month: UNKNOWN_VALUE, day: UNKNOWN_VALUE };
+  }
+  if (!parts.month) return { ...parts, day: "" };
+  if (parts.month === UNKNOWN_VALUE) return { ...parts, day: UNKNOWN_VALUE };
+  if (
+    parts.day && parts.day !== UNKNOWN_VALUE &&
+    !isValidFirstAchievedOn(parts.year + parts.month + parts.day)
+  ) {
+    return { ...parts, day: "" };
+  }
+  return parts;
+}
+
+function checkedDateCode(code: string): string {
+  if (!isValidFirstAchievedOn(code)) {
+    throw new Error("有効な年月日を入力してください。");
+  }
+  return code;
+}
+
 export function decodeFirstAchievedOn(code: string | null): DateParts {
   if (!code) {
     return { year: "", month: "", day: "" };
@@ -51,7 +91,7 @@ export function encodeFirstAchievedOn(parts: DateParts): string | null {
   }
 
   if (month === UNKNOWN_VALUE) {
-    return `${year}9999`;
+    return checkedDateCode(`${year}9999`);
   }
 
   if (!month) {
@@ -59,14 +99,14 @@ export function encodeFirstAchievedOn(parts: DateParts): string | null {
   }
 
   if (day === UNKNOWN_VALUE) {
-    return `${year}${month}99`;
+    return checkedDateCode(`${year}${month}99`);
   }
 
   if (!day) {
     throw new Error("日を入力してください。");
   }
 
-  return `${year}${month}${day}`;
+  return checkedDateCode(`${year}${month}${day}`);
 }
 
 export function formatFirstAchievedOn(code: string | null): string {

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { RecordFeedbackProvider } from "@/components/record-feedback";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,7 +14,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ja">
-      <body>{children}</body>
+      <body>
+        <RecordFeedbackProvider>{children}</RecordFeedbackProvider>
+      </body>
     </html>
   );
 }

@@ -21,6 +21,7 @@ export default async function LineSectionsPage({
   return (
     <MultiSectionRecordForm
       endpoint={`/api/lines/${line.id}/sections`}
+      returnHref={`/record/line/${line.id}`}
       title="複数区間記録"
       stations={stations.map((station) => ({ id: station.id, name: station.name }))}
       breadcrumbs={[

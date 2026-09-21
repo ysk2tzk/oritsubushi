@@ -44,7 +44,7 @@ export default async function HistoryYearPage({
                 unknownStations.map((station) => (
                   <Link
                     key={station.id}
-                    href={`/stations/${station.id}`}
+                    href={`/stations/${station.id}?returnTo=${encodeURIComponent(`/history/date/${year}`)}`}
                     className="list-link station-status-card station-status-card-achieved"
                   >
                     <div className="station-title-row">

@@ -590,3 +590,23 @@ textarea {
     padding-right: 20px;
   }
 }
+
+.record-feedback {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(120px + env(safe-area-inset-bottom));
+  z-index: 1100;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.record-feedback-message {
+  max-width: 100%;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: var(--accent-strong);
+  color: white;
+  box-shadow: var(--shadow);
+}

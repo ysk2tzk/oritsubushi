@@ -45,7 +45,7 @@ export default async function HistoryPrefectureStationsPage({
               stations.map((station) => (
                 <Link
                   key={station.id}
-                  href={`/stations/${station.id}`}
+                  href={`/stations/${station.id}?returnTo=${encodeURIComponent(`/history/prefecture/${encodeURIComponent(decodedPrefecture)}`)}`}
                   className={`list-link station-status-card ${
                     station.isAchieved ? "station-status-card-achieved" : "station-status-card-pending"
                   }`}

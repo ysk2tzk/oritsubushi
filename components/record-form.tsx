@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useRecordFeedback } from "@/components/record-feedback";
 import { BottomTabs } from "@/components/bottom-tabs";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DateWheel } from "@/components/date-wheel";
@@ -9,6 +10,7 @@ import { DateParts, decodeFirstAchievedOn, encodeFirstAchievedOn } from "@/lib/d
 
 type Props = {
   endpoint: string;
+  returnHref?: string;
   title: string;
   subtitle?: string;
   noteLabel: string;
@@ -20,6 +22,7 @@ type Props = {
 
 export function RecordForm({
   endpoint,
+  returnHref,
   title,
   subtitle,
   noteLabel,
@@ -29,6 +32,7 @@ export function RecordForm({
   breadcrumbs
 }: Props) {
   const router = useRouter();
+  const returnWithFeedback = useRecordFeedback();
   const [dateValue, setDateValue] = useState(decodeFirstAchievedOn(initialFirstAchievedOn));
   const [note, setNote] = useState(initialNote ?? "");
   const [message, setMessage] = useState<string | null>(null);
@@ -70,6 +74,11 @@ export function RecordForm({
       if (!response.ok) {
         const result = (await response.json()) as { error?: string };
         throw new Error(result.error ?? "更新に失敗しました。");
+      }
+
+      if (returnHref) {
+        returnWithFeedback(returnHref, clear ? "記録をクリアしました。" : "記録しました。");
+        return;
       }
 
       setMessage(clear ? "記録をクリアしました。" : "記録を更新しました。");

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isValidFirstAchievedOn } from "@/lib/date-code";
 import { recordLineSectionsInRange } from "@/lib/domain";
 
 export async function PATCH(
@@ -12,6 +13,10 @@ export async function PATCH(
       to_station_id: number;
       first_achieved_on: string;
     };
+
+    if (!isValidFirstAchievedOn(body?.first_achieved_on) || body.first_achieved_on === null) {
+      return NextResponse.json({ error: "有効な年月日を入力してください。" }, { status: 400 });
+    }
 
     const result = await recordLineSectionsInRange(Number(lineId), {
       fromStationId: body.from_station_id,

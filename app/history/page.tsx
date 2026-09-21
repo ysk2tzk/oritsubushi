@@ -16,6 +16,9 @@ export default function HistoryTopPage() {
           </div>
           <div className="card">
             <div className="card-inner history-top-actions">
+              <Link className="button history-top-action" href="/history/company">
+                会社別
+              </Link>
               <Link className="button history-top-action" href="/history/date">
                 日付別
               </Link>

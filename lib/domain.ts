@@ -794,34 +794,11 @@ export async function getSectionsByLine(lineId: number) {
 
 export async function getNearbyStations(latitude: number, longitude: number) {
   const supabaseAdmin = getSupabaseAdmin();
-  const [{ data: stationsData, error: stationsError }, { data: companiesData, error: companiesError }] =
-    await Promise.all([
-      supabaseAdmin
-        .from("mst_station")
-        .select("*")
-        .eq("is_deleted", false)
-        .not("latitude", "is", null)
-        .not("longitude", "is", null),
-      supabaseAdmin.from("mst_company").select("id, name").eq("is_deleted", false)
-    ]);
-
-  const stations = ensure(stationsData, stationsError) as Station[];
-  const companies = ensure(companiesData, companiesError) as Array<Pick<Company, "id" | "name">>;
-  const companyMap = new Map(companies.map((company) => [company.id, company.name]));
-
-  return stations
-    .map((station) => ({
-      ...station,
-      company_name: companyMap.get(station.company_id) ?? "会社不明",
-      distance_meters: haversineMeters(
-        latitude,
-        longitude,
-        Number(station.latitude),
-        Number(station.longitude)
-      )
-    }))
-    .sort((a, b) => a.distance_meters - b.distance_meters)
-    .slice(0, 10) as NearbyStation[];
+  const { data, error } = await supabaseAdmin.rpc("nearby_stations", {
+    query_latitude: latitude,
+    query_longitude: longitude
+  });
+  return (ensure(data, error) ?? []) as NearbyStation[];
 }
 
 export async function getLineTimeline(lineId: number): Promise<{
@@ -935,13 +912,17 @@ export async function recordLineSectionsInRange(
 ) {
   const { stations, sections } = await getOrderedLinePath(lineId);
   const fromIndex = stations.findIndex((station) => station.id === payload.fromStationId);
-  const toIndex = stations.findIndex((station) => station.id === payload.toStationId);
+  // A circular line repeats its first station at the end; choose the occurrence
+  // after the departure, including a complete lap from the first station.
+  const toIndex = stations.findIndex(
+    (station, index) => index > fromIndex && station.id === payload.toStationId
+  );
 
-  if (fromIndex === -1 || toIndex === -1) {
+  if (fromIndex === -1 || !stations.some((station) => station.id === payload.toStationId)) {
     throw new Error("駅が見つかりません。");
   }
 
-  if (fromIndex >= toIndex) {
+  if (toIndex === -1 || fromIndex >= toIndex) {
     throw new Error("発駅と着駅の選択を見直してください。");
   }
 
@@ -954,11 +935,10 @@ export async function recordLineSectionsInRange(
   const supabaseAdmin = getSupabaseAdmin();
   const sectionQuery = supabaseAdmin.from("mst_section") as any;
   const { error, count } = await (sectionQuery
-    .update({ first_achieved_on: payload.firstAchievedOn })
+    .update({ first_achieved_on: payload.firstAchievedOn }, { count: "exact" })
     .in("id", targetSectionIds)
     .is("first_achieved_on", null)
-    .eq("is_deleted", false)
-    .select("id", { count: "exact", head: true })) as {
+    .eq("is_deleted", false)) as {
     error: { message?: string } | null;
     count: number | null;
   };
@@ -1085,15 +1065,4 @@ export async function getStationRecordExportSheets(): Promise<StationRecordExpor
   }
 
   return sheets;
-}
-
-function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number) {
-  const toRad = (value: number) => (value * Math.PI) / 180;
-  const radius = 6371000;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return 2 * radius * Math.asin(Math.sqrt(a));
 }

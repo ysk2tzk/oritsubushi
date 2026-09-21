@@ -1,3 +1,5 @@
+import { getCompanyHistoryBreadcrumbs } from "@/lib/company-history-breadcrumbs";
+import { getStationRecordReturnHref } from "@/lib/station-record-return";
 import { RecordForm } from "@/components/record-form";
 import { getCompanyType, getDisplayCompanyTypeName, getStationRecordContext } from "@/lib/domain";
 
@@ -8,10 +10,10 @@ export default async function StationPage({
   searchParams
 }: {
   params: Promise<{ stationId: string }>;
-  searchParams: Promise<{ from?: string; lineId?: string; lineName?: string }>;
+  searchParams: Promise<{ from?: string; lineId?: string; lineName?: string; returnTo?: string }>;
 }) {
   const { stationId } = await params;
-  const { from, lineId, lineName } = await searchParams;
+  const { from, lineId, lineName, returnTo } = await searchParams;
   const { station, company } = await getStationRecordContext(Number(stationId));
   const companyType = from === "nearby" ? null : await getCompanyType(company.company_type);
   const companyTypeName =
@@ -38,12 +40,20 @@ export default async function StationPage({
   return (
     <RecordForm
       endpoint={`/api/stations/${station.id}`}
+      returnHref={getStationRecordReturnHref({ returnTo, from, lineId })}
       title={station.name}
       subtitle={company.name}
       noteLabel="備考"
       initialFirstAchievedOn={station.first_achieved_on}
       initialNote={station.note}
-      breadcrumbs={breadcrumbs}
+      breadcrumbs={
+        from === "history-line" && lineId
+          ? [
+              ...(await getCompanyHistoryBreadcrumbs(lineId, { stationId: station.id })),
+              { label: station.name }
+            ]
+          : breadcrumbs
+      }
     />
   );
 }

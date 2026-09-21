@@ -5,6 +5,7 @@ import {
   getDayOptions,
   getUnknownValue,
   monthOptions,
+  normalizeDateParts,
   UNKNOWN_LABEL,
   yearOptions
 } from "@/lib/date-code";
@@ -35,11 +36,11 @@ export function DateWheel({ value, onChange }: Props) {
           value={value.year}
           onChange={(event) => {
             const year = event.target.value;
-            onChange({
+            onChange(normalizeDateParts({
               year,
               month: year === unknown ? unknown : value.month,
               day: year === unknown ? unknown : value.day
-            });
+            }));
           }}
         >
           <option value="">選択</option>
@@ -62,11 +63,11 @@ export function DateWheel({ value, onChange }: Props) {
           disabled={!value.year || value.year === unknown}
           onChange={(event) => {
             const month = event.target.value;
-            onChange({
+            onChange(normalizeDateParts({
               year: value.year,
               month,
               day: month === unknown ? unknown : value.day
-            });
+            }));
           }}
         >
           <option value="">選択</option>
