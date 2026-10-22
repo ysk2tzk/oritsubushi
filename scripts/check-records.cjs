@@ -13,14 +13,127 @@ function load(file, overrides = {}) {
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
   });
-  vm.runInNewContext(outputText, {
-    module, exports: module.exports,
-    require: (name) => Object.hasOwn(overrides, name) ? overrides[name] : require(name),
-    Date, Map, Set
-  }, { filename: file });
+  // ExcelJS checks arrays with instanceof; run in the same realm as its module.
+  const execute = vm.compileFunction(outputText, ["module", "exports", "require"], { filename: file });
+  execute(module, module.exports, (name) => Object.hasOwn(overrides, name) ? overrides[name] : require(name));
   return module.exports;
 }
 const dates = load("lib/date-code.ts");
+
+test("export orders summary rows and company sheets by company type then company ID", async () => {
+  const ExcelJS = require("exceljs");
+  const exporter = load("lib/station-record-export.ts", { exceljs: { default: ExcelJS } });
+  const summary = (companyId, companyType) => ({
+    companyId, companyType, companyName: `会社${companyId}`,
+    totalStationCount: 0, achievedStationCount: 0, totalDistance: 0, achievedDistance: 0
+  });
+  const sheet = (name, summaries) => ({
+    key: name, name, companyIds: summaries.map(row => row.companyId), lines: [], companySummaries: summaries
+  });
+  const workbook = await exporter.buildStationRecordWorkbook([
+    sheet("その他", [summary(20, 5), summary(10, 5)]),
+    sheet("会社3", [summary(3, 2)]),
+    sheet("会社8", [summary(8, 1)]),
+    sheet("会社2", [summary(2, 1)])
+  ]);
+  assert.deepEqual(workbook.worksheets.map(sheet => sheet.name), ["会社別集計", "会社2", "会社8", "会社3", "その他"]);
+  assert.deepEqual([2, 3, 4, 5, 6].map(row => workbook.worksheets[0].getCell(row, 1).value), ["会社2", "会社8", "会社3", "会社10", "会社20"]);
+});
+
+test("export starts with company totals, deduplicates circular stations and keeps other companies separate", async () => {
+  const tables = {
+    mst_company: [
+      { id: 1, name: "会社別集計", company_type: 1 },
+      { id: 2, name: "その他A", company_type: 5 },
+      { id: 3, name: "その他B", company_type: 5 }
+    ],
+    mst_line: [
+      { id: 1, company_id: 1, name: "環状線", display_start_station_id: 1 },
+      { id: 2, company_id: 1, name: "支線", display_start_station_id: 1 }
+    ],
+    mst_station: [
+      { id: 1, company_id: 1, name: "始発", first_achieved_on: "99999999" },
+      { id: 2, company_id: 1, name: "終点", first_achieved_on: null },
+      { id: 3, company_id: 2, name: "単独駅", first_achieved_on: "20200101" }
+    ],
+    mst_section: [
+      { id: 1, line_id: 1, from_station_id: 1, to_station_id: 2, distance: 0.1, first_achieved_on: "99999999" },
+      { id: 2, line_id: 1, from_station_id: 2, to_station_id: 1, distance: 0.2, first_achieved_on: null },
+      { id: 3, line_id: 2, from_station_id: 1, to_station_id: 2, distance: null, first_achieved_on: "20200101" },
+      { id: 4, line_id: 1, distance: 99, first_achieved_on: "20200101", is_deleted: true }
+    ]
+  };
+  const client = createClient("https://review.invalid", "test-only", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    realtime: { transport: class {} },
+    global: { fetch: async (url) => {
+      const parsed = new URL(url);
+      assert.equal(parsed.searchParams.get("is_deleted"), "eq.false");
+      return Response.json(tables[parsed.pathname.split("/").pop()].filter(row => !row.is_deleted));
+    }}
+  });
+  const domain = load("lib/domain.ts", {
+    "@/lib/supabase-admin": { getSupabaseAdmin: () => client }, "next/navigation": {}
+  });
+  const sheets = await domain.getStationRecordExportSheets();
+  const ExcelJS = require("exceljs");
+  const exporter = load("lib/station-record-export.ts", { exceljs: { default: ExcelJS } });
+  const workbook = await exporter.buildStationRecordWorkbook(sheets);
+  const restored = new ExcelJS.Workbook();
+  await restored.xlsx.load(await workbook.xlsx.writeBuffer());
+  const summary = restored.worksheets[0];
+  assert.equal(summary.name, "会社別集計");
+  assert.deepEqual(summary.getRow(1).values.slice(1), [
+    "会社名", "総駅数", "乗降済み駅数", "駅達成率", "総区間距離", "乗車済み距離", "区間達成率"
+  ]);
+  assert.deepEqual(summary.getRow(2).values.slice(1), ["会社別集計", 2, 1, 0.5, 0.3, 0.1, 0.1 / 0.3]);
+  assert.deepEqual(summary.getRow(3).values.slice(1), ["その他A", 1, 1, 1, 0, 0, 0]);
+  assert.deepEqual(summary.getRow(4).values.slice(1), ["その他B", 0, 0, 0, 0, 0, 0]);
+  assert.equal(summary.getCell("D2").numFmt, "0.0%");
+  assert.equal(summary.getCell("G2").numFmt, "0.0%");
+  assert.equal(restored.worksheets[1].name, "会社別集計 (2)");
+  assert.equal(restored.worksheets[1].getCell("A1").value, "環状線");
+});
+
+test("history summary counts station history once and sums all pages of current section distances", async () => {
+  const stations = [
+    { id: 1, revision: 0, is_deleted: true, first_achieved_on: "99999999" },
+    { id: 1, revision: 1, is_deleted: false, first_achieved_on: null },
+    { id: 2, revision: 0, is_deleted: false, first_achieved_on: null },
+    { id: 3, revision: 0, is_deleted: true, first_achieved_on: "20200101" }
+  ];
+  const sections = Array.from({ length: 1001 }, (_, id) => ({
+    id, is_deleted: false, distance: 0.1, first_achieved_on: "99999999"
+  }));
+  sections.push(
+    { id: 1001, is_deleted: false, distance: 2.3, first_achieved_on: null },
+    { id: 1002, is_deleted: false, distance: null, first_achieved_on: "20200101" },
+    { id: 1003, is_deleted: true, distance: 99, first_achieved_on: "20200101" }
+  );
+  const client = createClient("https://review.invalid", "test-only", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    realtime: { transport: class {} },
+    global: { fetch: async (url) => {
+      const parsed = new URL(url);
+      let rows = parsed.pathname.endsWith("mst_station") ? stations : sections;
+      if (parsed.searchParams.get("is_deleted") === "eq.false") {
+        rows = rows.filter(row => !row.is_deleted);
+      }
+      const offset = Number(parsed.searchParams.get("offset") ?? 0);
+      const limit = Number(parsed.searchParams.get("limit") ?? 1000);
+      return Response.json(rows.slice(offset, offset + limit));
+    }}
+  });
+  const domain = load("lib/domain.ts", {
+    "@/lib/supabase-admin": { getSupabaseAdmin: () => client },
+    "next/navigation": {}
+  });
+  const summary = await domain.getHistorySummary();
+  assert.equal(summary.achievedStationCount, 1);
+  assert.equal(summary.totalStationCount, 2);
+  assert.equal(summary.achievedDistance, 100.1);
+  assert.equal(summary.totalDistance, 102.4);
+});
 
 test("date validation accepts real, partial and unknown dates", () => {
   for (const code of [null, "99999999", "20269999", "20260299", "20240229", "20000229", "20260922"]) {

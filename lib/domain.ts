@@ -126,6 +126,17 @@ export type StationRecordExportSheet = {
   name: string;
   companyIds: number[];
   lines: StationRecordExportLine[];
+  companySummaries?: StationRecordCompanySummary[];
+};
+
+export type StationRecordCompanySummary = {
+  companyId: number;
+  companyType: number;
+  companyName: string;
+  totalStationCount: number;
+  achievedStationCount: number;
+  totalDistance: number;
+  achievedDistance: number;
 };
 
 type TimelineItem =
@@ -374,6 +385,33 @@ async function getHistoryStationSnapshots(): Promise<HistoryStationSnapshot[]> {
   }
 
   return snapshots;
+}
+
+export async function getHistorySummary() {
+  const [stations, sections] = await Promise.all([
+    getHistoryStationSnapshots(),
+    fetchAllRows<Section>("mst_section")
+  ]);
+  let achievedDistanceTenths = 0;
+  let totalDistanceTenths = 0;
+
+  for (const section of sections) {
+    if (section.distance === null) {
+      continue;
+    }
+    const distanceTenths = Math.round(section.distance * 10);
+    totalDistanceTenths += distanceTenths;
+    if (section.first_achieved_on !== null) {
+      achievedDistanceTenths += distanceTenths;
+    }
+  }
+
+  return {
+    achievedStationCount: stations.filter((station) => station.first_achieved_on !== null).length,
+    totalStationCount: stations.length,
+    achievedDistance: achievedDistanceTenths / 10,
+    totalDistance: totalDistanceTenths / 10
+  };
 }
 
 export async function getCompanyTypes() {
@@ -1064,5 +1102,34 @@ export async function getStationRecordExportSheets(): Promise<StationRecordExpor
     });
   }
 
-  return sheets;
+  return sheets.map((sheet) => ({
+    ...sheet,
+    companySummaries: sheet.companyIds.map((companyId) => {
+      const companyStations = new Map(
+        stations.filter((station) => station.company_id === companyId).map((station) => [station.id, station])
+      );
+      const lineIds = new Set((linesByCompanyId.get(companyId) ?? []).map((line) => line.id));
+      const companySections = new Map(
+        sections.filter((section) => lineIds.has(section.line_id)).map((section) => [section.id, section])
+      );
+      let totalDistanceTenths = 0;
+      let achievedDistanceTenths = 0;
+      for (const section of companySections.values()) {
+        const distanceTenths = Math.round((section.distance ?? 0) * 10);
+        totalDistanceTenths += distanceTenths;
+        if (section.first_achieved_on !== null) {
+          achievedDistanceTenths += distanceTenths;
+        }
+      }
+      return {
+        companyId,
+        companyType: companies.find((company) => company.id === companyId)?.company_type ?? 0,
+        companyName: companies.find((company) => company.id === companyId)?.name ?? `会社不明(${companyId})`,
+        totalStationCount: companyStations.size,
+        achievedStationCount: Array.from(companyStations.values()).filter((station) => station.first_achieved_on !== null).length,
+        totalDistance: totalDistanceTenths / 10,
+        achievedDistance: achievedDistanceTenths / 10
+      };
+    })
+  }));
 }

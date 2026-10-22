@@ -151,8 +151,86 @@ export async function buildStationRecordWorkbook(sheets: StationRecordExportShee
   workbook.creator = "oritsubushi";
   workbook.created = new Date();
 
-  for (const sheetData of sheets) {
-    const worksheet = workbook.addWorksheet(sanitizeSheetName(sheetData.name));
+  const compareCompanies = (
+    a: { companyType: number; companyId: number },
+    b: { companyType: number; companyId: number }
+  ) => a.companyType - b.companyType || a.companyId - b.companyId;
+  const getSheetOrder = (sheet: StationRecordExportSheet) =>
+    [...(sheet.companySummaries ?? []), ...sheet.lines].sort(compareCompanies)[0] ?? {
+      companyType: 0,
+      companyId: Math.min(...sheet.companyIds)
+    };
+  const orderedSheets = [...sheets].sort((a, b) => compareCompanies(getSheetOrder(a), getSheetOrder(b)));
+  const companySummaries = sheets.flatMap((sheet) => sheet.companySummaries ?? []).sort(compareCompanies);
+
+  const summarySheet = workbook.addWorksheet("会社別集計");
+  summarySheet.views = [{ state: "frozen", xSplit: 1, ySplit: 1, showGridLines: false }];
+  summarySheet.addRow(["会社名", "総駅数", "乗降済み駅数", "駅達成率", "総区間距離", "乗車済み距離", "区間達成率"]);
+  summarySheet.getRow(1).height = 32;
+  summarySheet.getRow(1).eachCell((cell, column) => {
+    applyHeaderStyle(cell);
+    cell.font = { ...BASE_FONT, bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF176B63" } };
+    cell.alignment = { vertical: "middle", horizontal: column === 1 ? "left" : "center", wrapText: true };
+    cell.border = {
+      bottom: { style: "medium", color: { argb: "FF24483F" } },
+      right: { style: "thin", color: { argb: "FFFFFFFF" } }
+    };
+  });
+  for (const [index, summary] of companySummaries.entries()) {
+      const row = summarySheet.addRow([
+        summary.companyName,
+        summary.totalStationCount,
+        summary.achievedStationCount,
+        summary.totalStationCount === 0 ? 0 : summary.achievedStationCount / summary.totalStationCount,
+        summary.totalDistance,
+        summary.achievedDistance,
+        summary.totalDistance === 0 ? 0 : summary.achievedDistance / summary.totalDistance
+      ]);
+      row.height = 24;
+      row.eachCell((cell, column) => {
+        cell.font = { ...BASE_FONT, color: { argb: "FF243746" } };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: index % 2 === 0 ? "FFFFFFFF" : "FFF0F5F7" } };
+        cell.alignment = { vertical: "middle", horizontal: column === 1 ? "left" : "right" };
+        cell.border = {
+          top: { style: "hair", color: { argb: "FFDCE5EA" } },
+          bottom: { style: "hair", color: { argb: "FFDCE5EA" } },
+          right: { style: column === 1 || column === 4 ? "thin" : "hair", color: { argb: "FFBDCDD5" } }
+        };
+        cell.numFmt = column === 4 || column === 7 ? "0.0%" : column === 5 || column === 6 ? '#,##0.0" km"' : "#,##0";
+      });
+  }
+  if (companySummaries.length > 0) {
+    for (const column of ["D", "G"]) {
+      summarySheet.addConditionalFormatting({
+        ref: `${column}2:${column}${summarySheet.rowCount}`,
+        rules: [{
+          type: "colorScale",
+          priority: column === "D" ? 1 : 2,
+          cfvo: [{ type: "num", value: 0 }, { type: "num", value: 1 }],
+          color: [{ argb: "FFF4F7F8" }, { argb: "FF9DD9C5" }]
+        }]
+      });
+    }
+  }
+  summarySheet.autoFilter = { from: "A1", to: `G${summarySheet.rowCount}` };
+  summarySheet.columns.forEach((column) => {
+    let width = 12;
+    column.eachCell?.({ includeEmpty: true }, (cell) => {
+      width = Math.max(width, getTextWidth(getCellDisplayText(cell)));
+    });
+    column.width = width;
+  });
+
+  for (const sheetData of orderedSheets) {
+    const baseName = sanitizeSheetName(sheetData.name);
+    let sheetName = baseName;
+    let suffix = 2;
+    while (workbook.getWorksheet(sheetName)) {
+      const ending = ` (${suffix++})`;
+      sheetName = `${baseName.slice(0, 31 - ending.length)}${ending}`;
+    }
+    const worksheet = workbook.addWorksheet(sheetName);
     worksheet.views = [{ state: "frozen", ySplit: 2 }];
 
     for (const [lineIndex, line] of sheetData.lines.entries()) {

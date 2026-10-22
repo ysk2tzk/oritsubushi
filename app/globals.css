@@ -191,6 +191,23 @@ textarea {
   gap: 12px;
 }
 
+.history-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 20px 12px;
+  margin: 0;
+}
+
+.history-summary dt {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.history-summary dd {
+  margin: 6px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
 .history-top-action {
   width: 100%;
 }
