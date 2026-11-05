@@ -1,3 +1,4 @@
+import { YomiGroupedList } from "@/components/yomi-grouped-list";
 import Link from "next/link";
 import { BottomTabs } from "@/components/bottom-tabs";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -39,13 +40,11 @@ export default async function CompanyPage({
               <p className="subtle">路線を選ぶと、駅と区間を並べた記録画面に進みます。</p>
             </div>
           </div>
-          <div className="grid-list">
-            {lines.map((line) => (
+          <YomiGroupedList items={lines} renderItem={(line) => (
               <Link key={line.id} href={`/record/line/${line.id}`} className="list-link">
                 <strong>{line.name}</strong>
               </Link>
-            ))}
-          </div>
+            )} />
         </div>
       </main>
       <BottomTabs />

@@ -11,6 +11,7 @@ export type Company = {
   revision: number;
   company_type: number;
   name: string;
+  yomi: string | null;
   note: string | null;
   is_deleted: boolean;
 };
@@ -19,6 +20,7 @@ export type Line = {
   id: number;
   revision: number;
   name: string;
+  yomi: string | null;
   company_id: number;
   display_start_station_id: number;
   note: string | null;
@@ -1095,6 +1097,7 @@ export async function getStationRecordExportSheets(): Promise<StationRecordExpor
           revision: 0,
           company_type: 0,
           name: `会社不明(${companyId})`,
+          yomi: null,
           note: null,
           is_deleted: false
         })

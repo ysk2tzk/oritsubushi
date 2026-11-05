@@ -1,3 +1,4 @@
+import { YomiGroupedList } from "@/components/yomi-grouped-list";
 import Link from "next/link";
 import { BottomTabs } from "@/components/bottom-tabs";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -35,14 +36,13 @@ export default async function CompanyTypePage({
               <p className="subtle">会社を選ぶと、対象会社の路線一覧へ進みます。</p>
             </div>
           </div>
-          <div className="grid-list">
-            {companies.map((company) => (
+          <YomiGroupedList items={companies} renderItem={(company) => (
               <Link key={company.id} href={`/record/company/${company.id}`} className="list-link">
                 <strong>{company.name}</strong>
-                <span className="subtle">{company.note || "路線一覧へ"}</span>
+                {company.note && <span className="subtle">{company.note}</span>}
+                <span className="subtle">路線一覧へ</span>
               </Link>
-            ))}
-          </div>
+            )} />
         </div>
       </main>
       <BottomTabs />

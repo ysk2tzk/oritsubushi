@@ -1,0 +1,7 @@
+BEGIN;
+
+ALTER TABLE public.mst_company ADD COLUMN yomi VARCHAR(255) NULL;
+ALTER TABLE public.mst_station ADD COLUMN yomi VARCHAR(255) NULL;
+ALTER TABLE public.mst_line ADD COLUMN yomi VARCHAR(255) NULL;
+
+COMMIT;
