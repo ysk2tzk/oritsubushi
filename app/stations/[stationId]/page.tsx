@@ -42,6 +42,7 @@ export default async function StationPage({
       endpoint={`/api/stations/${station.id}`}
       returnHref={getStationRecordReturnHref({ returnTo, from, lineId })}
       title={station.name}
+      titleReading={station.yomi}
       subtitle={company.name}
       noteLabel="備考"
       initialFirstAchievedOn={station.first_achieved_on}

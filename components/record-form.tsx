@@ -12,6 +12,7 @@ type Props = {
   endpoint: string;
   returnHref?: string;
   title: string;
+  titleReading?: string | null;
   subtitle?: string;
   noteLabel: string;
   todayButtonLabel?: string;
@@ -24,6 +25,7 @@ export function RecordForm({
   endpoint,
   returnHref,
   title,
+  titleReading,
   subtitle,
   noteLabel,
   todayButtonLabel = "今日、乗り降りしました",
@@ -101,7 +103,10 @@ export function RecordForm({
             <div className="card-inner stack">
               {breadcrumbs && breadcrumbs.length > 0 ? <Breadcrumbs items={breadcrumbs} /> : null}
               <div>
-                <h1 className="hero-title">{title}</h1>
+                <div className="record-title">
+                  <h1 className="hero-title">{title}</h1>
+                  {titleReading?.trim() ? <span className="subtle">({titleReading.trim()})</span> : null}
+                </div>
                 {subtitle ? <p className="subtle">{subtitle}</p> : null}
               </div>
               <fieldset className="field" style={{ border: "none", padding: 0, margin: 0 }}>

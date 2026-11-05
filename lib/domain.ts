@@ -31,6 +31,7 @@ export type Station = {
   id: number;
   revision: number;
   name: string;
+  yomi: string | null;
   company_id: number;
   is_shinkansen: boolean;
   first_achieved_on: string | null;
