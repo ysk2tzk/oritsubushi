@@ -49,26 +49,20 @@ export function RecordForm({
     };
   }
 
-  function getEmptyDateParts(): DateParts {
-    return { year: "", month: "", day: "" };
-  }
-
-  async function submit(
-    clear: boolean,
-    value?: DateParts,
-    onSuccess?: () => void
-  ) {
+  async function submit() {
     setSubmitting(true);
     setMessage(null);
 
     try {
+      const firstAchievedOn = encodeFirstAchievedOn(dateValue);
+      const clear = firstAchievedOn === null;
       const response = await fetch(endpoint, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          first_achieved_on: clear ? null : encodeFirstAchievedOn(value ?? dateValue),
+          first_achieved_on: firstAchievedOn,
           note
         })
       });
@@ -84,9 +78,6 @@ export function RecordForm({
       }
 
       setMessage(clear ? "記録をクリアしました。" : "記録を更新しました。");
-      if (onSuccess) {
-        onSuccess();
-      }
       router.refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "更新に失敗しました。");
@@ -127,11 +118,10 @@ export function RecordForm({
                 <button
                   className="button"
                   disabled={submitting}
-                  onClick={() =>
-                    void submit(false, getTodayDateParts(), () => {
-                      setDateValue(getTodayDateParts());
-                    })
-                  }
+                  onClick={() => {
+                    setMessage(null);
+                    setDateValue(getTodayDateParts());
+                  }}
                   type="button"
                 >
                   {todayButtonLabel}
@@ -140,16 +130,15 @@ export function RecordForm({
                   <button
                     className="ghost-button"
                     disabled={submitting}
-                    onClick={() =>
-                      void submit(true, undefined, () => {
-                        setDateValue(getEmptyDateParts());
-                      })
-                    }
+                    onClick={() => {
+                      setMessage(null);
+                      setDateValue(decodeFirstAchievedOn(null));
+                    }}
                     type="button"
                   >
                     未記録に戻す
                   </button>
-                  <button className="button" disabled={submitting} onClick={() => void submit(false)} type="button">
+                  <button className="button" disabled={submitting} onClick={() => void submit()} type="button">
                     保存する
                   </button>
                 </div>

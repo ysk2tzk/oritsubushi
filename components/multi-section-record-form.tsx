@@ -145,8 +145,19 @@ export function MultiSectionRecordForm({
                 <DateWheel value={dateValue} onChange={setDateValue} />
               </fieldset>
               {message ? <div className="pill">{message}</div> : null}
+              <span className="subtle">既に記録済みの区間は更新しません。</span>
               <div className="form-actions">
-                <span className="subtle">既に記録済みの区間は更新しません。</span>
+                <button
+                  className="button"
+                  disabled={submitting}
+                  onClick={() => {
+                    setMessage(null);
+                    setDateValue(getTodayDateParts());
+                  }}
+                  type="button"
+                >
+                  今日、乗りました
+                </button>
                 <div className="form-actions-right">
                   <button
                     className="button"
